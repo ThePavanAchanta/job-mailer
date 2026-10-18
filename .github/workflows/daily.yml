@@ -1,0 +1,46 @@
+# Runs the mailer every morning on GitHub's servers, so your laptop can stay off.
+# Use a PRIVATE repository: it holds your resume and the database of contacted emails.
+name: daily-job-mailer
+
+on:
+  schedule:
+    - cron: "17 4 * * 1-6"   # 09:47 IST, Monday–Saturday
+  workflow_dispatch: {}       # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: write             # to save data/leads.db and the dashboard back to the repo
+
+concurrency: job-mailer
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65       # hard stop; the script itself stops at budgets.per_run.max_run_minutes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Find posts and send emails
+        env:
+          SERPER_API_KEY: ${{ secrets.SERPER_API_KEY }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        run: python run.py run
+      - name: Upload dashboard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard
+          path: data/dashboard.html
+          retention-days: 14
+      - name: Save the database and dashboard
+        if: always()
+        run: |
+          git config user.name "job-mailer-bot"
+          git config user.email "job-mailer-bot@users.noreply.github.com"
+          git add data/leads.db data/dashboard.html
+          git diff --cached --quiet || git commit -m "Update leads database and dashboard"
+          git push

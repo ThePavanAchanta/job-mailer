@@ -1,0 +1,2 @@
+# Never email these. One per line: a full address (someone@company.com) or a company domain (company.com).
+# Add anyone who replies "not interested", and companies you've already applied to.

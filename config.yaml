@@ -1,0 +1,127 @@
+# ---------------------------------------------------------------
+#  LinkedIn hiring-post mailer — edit this file before first run
+# ---------------------------------------------------------------
+
+search:
+  # Each role group runs one search per city.
+  #   query_titles: the titles put into the Google search query. Kept short, because Google
+  #                 ignores everything after ~32 words in a query.
+  #   match_titles: every spelling the post text is checked against (case, spaces, "/" and "-"
+  #                 don't matter, so "AI/ML Engineer" = "AI ML Engineer" = "ai-ml engineer").
+  # label: the group's name on the dashboard.
+  roles:
+    ai:
+      label: "AI / GenAI Engineer"
+      query_titles: ["AI Engineer", "GenAI Engineer", "Generative AI", "LLM Engineer"]
+      match_titles: ["AI Engineer", "Gen AI Engineer", "GenAI Engineer", "Generative AI Engineer",
+                     "Generative AI", "LLM Engineer", "Applied AI Engineer", "AI/ML Engineer",
+                     "AIML Engineer", "Agentic AI Engineer", "AI Developer"]
+    ml:
+      label: "ML / MLOps Engineer"
+      query_titles: ["ML Engineer", "Machine Learning Engineer", "MLOps Engineer"]
+      match_titles: ["ML Engineer", "Machine Learning Engineer", "MLOps Engineer", "ML Ops Engineer",
+                     "Deep Learning Engineer", "Computer Vision Engineer", "NLP Engineer",
+                     "Machine Learning Scientist", "ML Scientist"]
+    ds:
+      label: "Data Scientist"
+      query_titles: ["Data Scientist", "Data Science"]
+      match_titles: ["Data Scientist", "Data Science", "Data Science Engineer", "Decision Scientist"]
+
+  # Cities you want. query_names go into the search (keep to 2–3); match_names are every
+  # spelling, area and abbreviation accepted when reading the post.
+  locations:
+    Hyderabad:
+      query_names: ["Hyderabad", "Hyd"]
+      match_names: ["Hyderabad", "Hyd", "Hydrabad", "Hyderbad", "Secunderabad", "Cyberabad",
+                    "HITEC City", "Hitech City", "Hi-Tech City", "Gachibowli", "Madhapur",
+                    "Kondapur", "Kokapet", "Nanakramguda"]
+    Bangalore:
+      query_names: ["Bangalore", "Bengaluru", "Banglore"]
+      match_names: ["Bangalore", "Bengaluru", "Banglore", "Bengalore", "Bangaluru", "Blr",
+                    "Whitefield", "Electronic City", "Koramangala", "HSR Layout", "Indiranagar",
+                    "Marathahalli", "Bellandur", "Manyata Tech Park"]
+    Pune:
+      query_names: ["Pune"]
+      match_names: ["Pune", "Poona", "Hinjewadi", "Hinjawadi", "Kharadi", "Magarpatta", "Baner",
+                    "Viman Nagar", "Hadapsar", "Wakad", "Kalyani Nagar", "Yerwada"]
+
+  # true  = skip posts whose text names none of your cities (fewer, safer matches)
+  # false = trust the search engine's city match when the text we could read doesn't name one
+  strict_location: false
+
+  # Phrases that make it likely the post contains an email address (keep to ~4).
+  email_hints: ['"resume to"', '"CV to"', '"@gmail.com"', '"share your resume"']
+
+  recency: "week"         # day | week | month
+  pages_per_query: 2      # 10 results per page; every page is one Serper credit.
+                          # 3 pages ≈ 27 credits/run (free credits last ~3 months); 2 pages ≈ 18/run (~5 months)
+  country: "in"
+  fetch_post_pages: true  # open each public post page for the full text (falls back to the snippet)
+
+# -------------------- Free-tier guardrails --------------------
+# The tool counts every API call and every GitHub minute in data/leads.db and refuses to go
+# past these numbers. "stop_at" is deliberately below the real free limit as a safety margin.
+budgets:
+  serper:
+    free_credits: 2500          # one-time grant on signup (does NOT renew)
+    stop_at: 2400
+    used_before_this_tool: 0    # credits you already spent while testing elsewhere
+  github_actions:
+    monthly_free_minutes: 2000  # private repo, GitHub Free plan
+    stop_at: 1800
+    overhead_minutes_per_run: 2 # machine start-up + pip install, billed but outside the script
+  per_run:
+    max_search_calls: 40        # one run never makes more API calls than this
+    max_run_minutes: 55         # stop sending and save if a run gets this long
+
+filters:
+  # Posts containing any of these are skipped (job seekers, not hiring managers).
+  exclude_keywords:
+    - "#opentowork"
+    - "open to work"
+    - "i am looking for a"
+    - "i'm looking for a"
+    - "seeking opportunities"
+    - "seeking a role"
+    - "actively looking"
+  # Optional: skip posts that mention these (e.g. "intern", "unpaid"). Empty = keep all.
+  skip_if_mentions: []
+
+sending:
+  daily_limit: 25              # Gmail allows 500/day; start at 25 for a week, then raise
+  min_delay_seconds: 20        # random pause between emails
+  max_delay_seconds: 60
+  company_cooldown_days: 14    # don't email two people at the same company domain within this window
+  max_lead_age_days: 10        # don't email posts older than this (by when they were found)
+
+sender:
+  name: "Pavan Achanta"
+  phone: "+91-6281776199"
+  linkedin: "https://www.linkedin.com/in/a-v-v-durgapavan"
+  github: "https://github.com/ThePavanAchanta"
+  resume_path: "resume/Pavan_Achanta_Resume_AIMl_engineer.pdf"
+
+
+email:
+  subject: "Application for {role_title} role ({city}) – {sender_name}"
+  body: |
+    Hi {greeting_name},
+
+    I saw your recent LinkedIn post about the {role_title} opening in {city} and would like to be considered for it or any other opportunities (if any) that fit my profile.
+
+    {role_pitch}
+
+    My resume is attached. I'd be happy to share more about my work or set up a quick call at a time that suits you.
+
+    Thanks for your time,
+    {sender_name}
+    {sender_phone} | {sender_linkedin}
+    {sender_github}
+
+    Post I'm responding to: {post_url}
+
+  # One or two sentences per role group, written about you. The matching one is inserted as {role_pitch}.
+  role_pitch:
+    ai: "I'm an AI engineer with 4 years of experience building LLM applications — RAG pipelines, agents and evaluation — and shipping them to production."
+    ml: "I'm an ML engineer with 4 years of experience training, deploying and monitoring models in production using GCP."
+    ds: "I'm a data scientist with 4 years of experience turning data into decisions through experimentation, Prediction and modelling with Python in GCP and databricks."
