@@ -48,14 +48,17 @@ search:
   # true = search for posts containing the target companies' email domains
   # ("@google.com" OR "@microsoft.com" ...) instead of the email_hints below.
   hints_from_target_companies: true
-  companies_per_query: 6  # domains per query; more = fewer searches, but Google stops reading at ~32 words
+  companies_per_query: 9  # domains per query; more = fewer searches, but Google stops reading at ~32 words
+  # false = leave cities out of the search (half the searches, room for more companies);
+  # every post must then name Bengaluru or Hyderabad in its text.
+  city_in_query: false
 
   # Only used when hints_from_target_companies is false.
   email_hints: ['"resume to"', '"CV to"', '"@gmail.com"', '"share your resume"']
 
   recency: "week"         # day | week | month
   pages_per_query: 1      # 10 results per page; every page is one Serper credit.
-                          # 3 roles x 2 cities x 4 company groups x 1 page = 24 credits/run
+                          # 3 roles x 5 company groups x 1 page = 15 credits/run
   country: "in"
   fetch_post_pages: true  # open each public post page for the full text (falls back to the snippet)
 
@@ -94,12 +97,14 @@ filters:
   # because recruiters and consultancies often post "for Google" from their own address.
   # To add a company: CompanyName: ["company.com"]. Delete the whole list to email anyone again.
   target_companies:
+    # Global big tech
     Google: ["google.com"]
     Microsoft: ["microsoft.com"]
     Amazon: ["amazon.com", "amazon.in", "a2z.com"]
     Apple: ["apple.com"]
     Meta: ["meta.com", "fb.com"]
     NVIDIA: ["nvidia.com"]
+    Netflix: ["netflix.com"]
     Adobe: ["adobe.com"]
     Salesforce: ["salesforce.com"]
     Oracle: ["oracle.com"]
@@ -113,7 +118,33 @@ filters:
     SAP: ["sap.com"]
     Cisco: ["cisco.com"]
     PayPal: ["paypal.com"]
-    Netflix: ["netflix.com"]
+    # Global product / data companies with big India engineering teams
+    Databricks: ["databricks.com"]
+    Snowflake: ["snowflake.com"]
+    Nutanix: ["nutanix.com"]
+    Rubrik: ["rubrik.com"]
+    Broadcom VMware: ["broadcom.com", "vmware.com"]
+    Twilio: ["twilio.com"]
+    Samsung R&D: ["samsung.com"]
+    ThoughtSpot: ["thoughtspot.com"]
+    Sprinklr: ["sprinklr.com"]
+    Postman: ["postman.com"]
+    # Indian product companies
+    Zeta: ["zeta.tech"]
+    Flipkart: ["flipkart.com"]
+    Myntra: ["myntra.com"]
+    PhonePe: ["phonepe.com"]
+    Razorpay: ["razorpay.com"]
+    CRED: ["cred.club"]
+    Swiggy: ["swiggy.in"]
+    Zomato: ["zomato.com", "eternal.com"]
+    Meesho: ["meesho.com"]
+    Groww: ["groww.in"]
+    Juspay: ["juspay.in"]
+    Freshworks: ["freshworks.com"]
+    Zoho: ["zohocorp.com"]
+    InMobi: ["inmobi.com"]
+    Ola Krutrim: ["olakrutrim.com", "olacabs.com"]
 
   # Never emailed, and posts that mention them are skipped (your current employer).
   exclude_companies: ["Optum", "UnitedHealth", "UHG"]

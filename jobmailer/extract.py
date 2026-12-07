@@ -30,7 +30,7 @@ GENERIC_LOCAL = {
     "talent", "talentacquisition", "ta", "info", "hiring", "contact", "admin", "people", "resume",
     "resumes", "cv", "apply", "hrd", "work", "team", "support", "hello",
 }
-VALID_TLD = re.compile(r"\.(com|in|io|ai|co|org|net|tech|dev|app|us|uk|de|sg|ae|me|xyz|co\.in|org\.in)$")
+VALID_TLD = re.compile(r"\.(com|in|io|ai|co|org|net|tech|dev|app|us|uk|de|sg|ae|me|xyz|club|co\.in|org\.in)$")
 
 
 def _clean(e):
@@ -272,7 +272,9 @@ def analyse_post(post, cfg):
             reason = "not_target_company"
     city = detect_city(text, cfg)
     if reason is None and city is None:
-        if cfg["search"].get("strict_location", False) or names_other_city(text):
+        # No query_city means the search wasn't limited to a city, so the post text must name one.
+        if (cfg["search"].get("strict_location", False) or names_other_city(text)
+                or not post.get("query_city")):
             reason = "wrong_city"
         else:
             city = post.get("query_city")  # the search engine matched the city somewhere on the page
