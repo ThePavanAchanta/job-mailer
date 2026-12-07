@@ -14,8 +14,10 @@ class SafeDict(dict):
 
 
 def compose(lead, cfg, from_addr):
+    from .extract import target_company
     s, e = cfg["sender"], cfg["email"]
     fields = SafeDict(
+        company=target_company(lead["email"], cfg) or "",
         greeting_name=lead["greeting"],
         role_title=lead["role_title"],
         city=lead["city"] or "",

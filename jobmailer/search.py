@@ -20,17 +20,34 @@ class ProviderExhausted(Exception):
     """Serper itself says the account is out of credit, the key is wrong, or it is rate-limiting."""
 
 
-def build_queries(cfg):
-    """Return [(role_key, city, query), ...] — one per role group per city."""
+def hint_groups(cfg):
+    """The email-hint part of each query.
+
+    With search.hints_from_target_companies on, the hints are the target companies' email
+    domains ("@google.com" OR "@microsoft.com" ...), split into groups of
+    search.companies_per_query so each query stays under Google's word limit. Only each
+    company's first domain is searched; every listed domain is still accepted when filtering.
+    Otherwise the plain email_hints are used, as before."""
     s = cfg["search"]
-    hints = " OR ".join(s["email_hints"])
+    companies = (cfg.get("filters", {}).get("target_companies") or {})
+    if s.get("hints_from_target_companies") and companies:
+        domains = [ds[0].strip().lower().lstrip("@") for ds in companies.values() if ds]
+        n = max(1, int(s.get("companies_per_query", 6)))
+        return [" OR ".join(f'"@{d}"' for d in domains[i:i + n]) for i in range(0, len(domains), n)]
+    return [" OR ".join(s["email_hints"])]
+
+
+def build_queries(cfg):
+    """Return [(role_key, city, query), ...] — one per role group per city per hint group."""
+    s = cfg["search"]
     queries = []
     for role_key, role in s["roles"].items():
         titles = " OR ".join(f'"{t}"' for t in role["query_titles"])
         for city, loc in s["locations"].items():
             names = " OR ".join(f'"{n}"' for n in loc["query_names"])
-            q = f"site:linkedin.com/posts hiring ({titles}) ({hints}) ({names})"
-            queries.append((role_key, city, q))
+            for hints in hint_groups(cfg):
+                q = f"site:linkedin.com/posts hiring ({titles}) ({hints}) ({names})"
+                queries.append((role_key, city, q))
     return queries
 
 

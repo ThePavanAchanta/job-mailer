@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS posts (
     provider TEXT, role_key TEXT, query_city TEXT, city TEXT,
     title TEXT, excerpt TEXT, full_text INTEGER DEFAULT 0,
     emails_found INTEGER DEFAULT 0,
-    outcome TEXT            -- leads | no_email | comment_emails_only | too_many_emails | page_blocked | excluded_company | job_seeker
+    outcome TEXT            -- leads | no_email | comment_emails_only | too_many_emails | page_blocked | excluded_company
+                            -- | not_target_company | job_seeker
                             -- | not_hiring | wrong_city | skipped_words
 );
 CREATE TABLE IF NOT EXISTS leads (

@@ -31,7 +31,8 @@ except ImportError:
     pass
 
 from jobmailer.dashboard import collect, summary_markdown, write_dashboard  # noqa: E402
-from jobmailer.extract import analyse_post, excluded_company_domain, excluded_company_in_text  # noqa: E402
+from jobmailer.extract import (analyse_post, allowlist_active, excluded_company_domain,  # noqa: E402
+                               excluded_company_in_text, target_company)
 from jobmailer.guard import BudgetExceeded, Guard, on_github_actions  # noqa: E402
 from jobmailer.mailer import GmailSender, compose  # noqa: E402
 from jobmailer.search import build_queries, find_posts  # noqa: E402
@@ -137,6 +138,12 @@ def next_batch(cfg, store, mark_skips=True):
         if company:
             if mark_skips:
                 store.mark(lead["email"], "skipped", f"excluded company: {company}")
+            continue
+        # Allowlist safety net: nobody outside filters.target_companies is ever emailed,
+        # even a lead that was queued before the allowlist existed.
+        if allowlist_active(cfg) and not target_company(lead["email"], cfg):
+            if mark_skips:
+                store.mark(lead["email"], "skipped", "not a target company")
             continue
         if store.company_contacted_recently(ck, snd["company_cooldown_days"]):
             if mark_skips:

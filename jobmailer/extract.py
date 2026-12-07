@@ -131,6 +131,32 @@ def excluded_company_domain(email, cfg):
     return None
 
 
+def target_domains(cfg):
+    """{domain: company name} from filters.target_companies. Empty = no allowlist (old behaviour)."""
+    out = {}
+    for name, domains in (cfg.get("filters", {}).get("target_companies") or {}).items():
+        for d in domains or []:
+            d = d.strip().lower().lstrip("@")
+            if d:
+                out[d] = name
+    return out
+
+
+def target_company(email, cfg):
+    """The target company this address belongs to, judged only by its domain, else None.
+    "x@google.com" and "x@in.ibm.com"-style subdomains match; "x@gmail.com" or
+    "x@google-careers-hiring.com" never do, so a post that only *mentions* a company can't get through."""
+    domain = email.split("@")[-1].lower()
+    for d, name in target_domains(cfg).items():
+        if domain == d or domain.endswith("." + d):
+            return name
+    return None
+
+
+def allowlist_active(cfg):
+    return bool(target_domains(cfg))
+
+
 def detect_role(text, cfg, default_key):
     """(role_key, role_title): the longest configured title variant found in the post.
     Longest wins so "Machine Learning Engineer" beats "ML Engineer" and "AI/ML Engineer" beats "ML Engineer"."""
@@ -161,7 +187,8 @@ def detect_city(text, cfg):
 
 OTHER_CITIES = ("chennai", "madras", "mumbai", "bombay", "navi mumbai", "thane", "gurgaon", "gurugram",
                 "noida", "delhi", "new delhi", "ncr", "kolkata", "ahmedabad", "kochi", "cochin",
-                "coimbatore", "chandigarh", "mohali", "jaipur", "indore", "trivandrum",
+                "coimbatore", "chandigarh", "mohali", "jaipur", "indore", "trivandrum", "pune", "poona",
+                "hinjewadi", "hinjawadi", "kharadi",
                 "thiruvananthapuram", "mysore", "mysuru", "vizag", "visakhapatnam", "bhubaneswar",
                 "nagpur", "lucknow", "vadodara", "mangalore", "mangaluru")
 
@@ -238,6 +265,11 @@ def analyse_post(post, cfg):
     if reason is None and (excluded_company_in_text(text + " " + post["url"], cfg)
                            or (found_emails and not emails)):
         reason = "excluded_company"
+    if allowlist_active(cfg):
+        before = len(emails)
+        emails = [e for e in emails if target_company(e, cfg)]
+        if reason is None and before and not emails:
+            reason = "not_target_company"
     city = detect_city(text, cfg)
     if reason is None and city is None:
         if cfg["search"].get("strict_location", False) or names_other_city(text):
