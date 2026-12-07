@@ -53,6 +53,15 @@ When the previews look right, run `python run.py send`.
 
 ---
 
+## Opportunity radar: two more ways into the target companies
+
+Big product companies rarely post a recruiter's email on LinkedIn, so every run also does two things that email **only you**, as one digest ("Job radar: N new openings, M referral chances"):
+
+1. **Careers-site radar (free, no Serper credits).** Reads the companies' own careers APIs (Amazon, and Greenhouse / Lever boards such as Databricks, Rubrik, PhonePe, Groww, CRED and Meesho). It picks AI / ML / data-science roles in Bengaluru or Hyderabad posted in the last `max_job_age_days`, leaving out manager, staff, principal, intern and sales titles. Each opening is listed once, the day it first appears, so you can apply in the first day or two.
+2. **Referral radar (about 3 Serper credits a run).** Finds LinkedIn posts mentioning a target company with "referral" or "my team is hiring" plus your roles. People asking *for* referrals, and posts mentioning Optum, are skipped. Comment on or DM the poster with one line on your fit. If such a post includes an address at a target company, it becomes a normal lead and gets your application email.
+
+Settings are under `radar:` in `config.yaml`. To add a company to the careers radar, find its careers page address (`job-boards.greenhouse.io/<slug>` or `jobs.lever.co/<slug>`) and add `Company: {ats: greenhouse, slug: <slug>}`. A wrong slug only shows a warning in the run summary. `python run.py radar` runs the radar on its own. The run summary in the Actions tab lists the latest radar items too.
+
 ## Free-tier guardrails
 
 Every search API call is written to `data/leads.db` **before** it is sent, so nothing goes uncounted even if a run crashes. Before every call, the tool checks:

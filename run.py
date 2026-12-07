@@ -34,7 +34,8 @@ from jobmailer.dashboard import collect, summary_markdown, write_dashboard  # no
 from jobmailer.extract import (analyse_post, allowlist_active, excluded_company_domain,  # noqa: E402
                                excluded_company_in_text, target_company)
 from jobmailer.guard import BudgetExceeded, Guard, on_github_actions  # noqa: E402
-from jobmailer.mailer import GmailSender, compose  # noqa: E402
+from jobmailer.mailer import GmailSender, compose, compose_digest  # noqa: E402
+from jobmailer.radar import careers_radar, referral_radar  # noqa: E402
 from jobmailer.search import build_queries, find_posts  # noqa: E402
 from jobmailer.store import Store  # noqa: E402
 
@@ -97,20 +98,24 @@ def check_ready_to_send(cfg):
 
 
 # ------------------------------------------------------------------ commands
-def cmd_find(cfg, store, guard, run):
+def save_leads(leads, store, run):
     me = os.environ.get("GMAIL_ADDRESS", "").lower()
     blocked = blocklist()
+    for lead in leads:
+        if lead["email"] == me or lead["email"] in blocked or lead["company_key"] in blocked:
+            continue
+        if store.add_lead(lead):
+            run["new_leads"] += 1
+            log(f"  + {lead['email']:<40} {lead['role_title']} · {lead['city']}")
+
+
+def cmd_find(cfg, store, guard, run):
     log("Searching for hiring posts...")
     for post in find_posts(cfg, guard, store.seen_post, log):
         run["posts_checked"] += 1
         outcome, city, n_emails, leads = analyse_post(post, cfg)
         store.add_post(post, city, outcome, n_emails)
-        for lead in leads:
-            if lead["email"] == me or lead["email"] in blocked or lead["company_key"] in blocked:
-                continue
-            if store.add_lead(lead):
-                run["new_leads"] += 1
-                log(f"  + {lead['email']:<40} {lead['role_title']} · {lead['city']}")
+        save_leads(leads, store, run)
     run["search_calls"] = guard.run_calls
     log(f"Checked {run['posts_checked']} new posts with {guard.run_calls} search calls; "
         f"saved {run['new_leads']} new leads.")
@@ -187,6 +192,33 @@ def cmd_send(cfg, store, guard, run):
                 time.sleep(random.uniform(snd["min_delay_seconds"], snd["max_delay_seconds"]))
 
 
+def cmd_radar(cfg, store, guard, run):
+    """Careers-site openings + referral posts at the target companies, emailed to you as one digest."""
+    log("Opportunity radar: careers sites...")
+    run["radar_jobs"] = careers_radar(cfg, store, guard, log)
+    log("Opportunity radar: referral posts...")
+    run["radar_referrals"], leads = referral_radar(cfg, store, guard, store.seen_post, log)
+    save_leads(leads, store, run)
+    run["search_calls"] = guard.run_calls
+    items = store.radar_unnotified()
+    log(f"Radar: {run['radar_jobs']} new openings, {run['radar_referrals']} new referral posts, "
+        f"{len(items)} to send in your digest.")
+    if not items or not cfg.get("radar", {}).get("digest_email", True):
+        return
+    address = os.environ.get("GMAIL_ADDRESS", "").strip()
+    password = os.environ.get("GMAIL_APP_PASSWORD", "").strip()
+    if not (address and password):
+        log("No Gmail credentials; the digest will go out on the next run that has them.")
+        return
+    try:
+        with GmailSender(address, password) as gmail:
+            gmail.send(compose_digest(items, address, cfg["sender"]["name"]))
+        store.radar_mark_notified([i["key"] for i in items])
+        log(f"Digest with {len(items)} items emailed to {address}.")
+    except Exception as e:
+        guard.warn(f"Radar digest email failed: {str(e)[:150]}. It will be retried next run.")
+
+
 def cmd_preview(cfg, store, guard, run):
     batch, room = next_batch(cfg, store, mark_skips=False)
     if not batch:
@@ -237,11 +269,23 @@ def cmd_export(cfg, store, guard, run):
     log(f"Wrote {len(rows)} leads to {out}")
 
 
+def radar_markdown(store, limit=30):
+    rows = store.q("SELECT * FROM radar_items ORDER BY found_at DESC LIMIT ?", (limit,))
+    if not rows:
+        return ""
+    out = ["", "### Opportunity radar (latest)", "", "| Kind | Company | Role / post | City | Link |", "|---|---|---|---|---|"]
+    for r in rows:
+        kind = "Opening" if r["kind"] == "job" else "Referral post"
+        title = (r["title"] or "").replace("|", "/")
+        out.append(f"| {kind} | {r['company']} | {title} | {r['city']} | [open]({r['url']}) |")
+    return "\n".join(out) + "\n"
+
+
 # ------------------------------------------------------------------ main
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["run", "find", "send", "preview", "usage", "dashboard", "status", "export",
-                                      "recheck"])
+    p.add_argument("command", choices=["run", "find", "send", "radar", "preview", "usage", "dashboard", "status",
+                                      "export", "recheck"])
     args = p.parse_args()
     cfg = load_config()
     DB_PATH.parent.mkdir(exist_ok=True)
@@ -253,7 +297,7 @@ def main():
                    "and their posts will be re-read, so no commenter gets emailed.")
     run = {"posts_checked": 0, "new_leads": 0, "sent": 0, "failed": 0, "search_calls": 0}
 
-    if args.command not in ("run", "find", "send"):
+    if args.command not in ("run", "find", "send", "radar"):
         globals()[f"cmd_{args.command}"](cfg, store, guard, run)
         return
 
@@ -264,6 +308,13 @@ def main():
         guard.check_github_minutes()
         if args.command in ("run", "find"):
             cmd_find(cfg, store, guard, run)
+        if args.command in ("run", "radar"):
+            try:
+                cmd_radar(cfg, store, guard, run)
+            except BudgetExceeded:
+                raise
+            except Exception as e:  # the radar must never stop the normal sending
+                guard.warn(f"Radar failed: {str(e)[:150]}")
         if args.command in ("run", "send"):
             cmd_send(cfg, store, guard, run)
         if guard.warnings:
@@ -284,12 +335,15 @@ def main():
         if where == "github":  # GitHub bills each job rounded up to the minute, plus start-up time
             billed = int(minutes_elapsed()) + 1 + cfg["budgets"]["github_actions"]["overhead_minutes_per_run"]
         run["search_calls"] = guard.run_calls
+        radar_counts = {k: run.pop(k) for k in ("radar_jobs", "radar_referrals") if k in run}
         store.finish_run(run_id, billed_minutes=billed, outcome=outcome, **run)
+        run.update(radar_counts)
         write_dashboard(DASHBOARD, collect(store, guard, cfg))
         summary = os.environ.get("GITHUB_STEP_SUMMARY")
         if summary:
             with open(summary, "a", encoding="utf-8") as f:
                 f.write(summary_markdown(collect(store, guard, cfg), {**run, "warnings": guard.warnings}))
+                f.write(radar_markdown(store))
         for w in guard.warnings:
             log(f"WARNING: {w}")
         log(f"Dashboard: {DASHBOARD}")

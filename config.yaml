@@ -149,6 +149,46 @@ filters:
   # Never emailed, and posts that mention them are skipped (your current employer).
   exclude_companies: ["Optum", "UnitedHealth", "UHG"]
 
+# -------------------- Opportunity radar --------------------
+# Two more ways into the target companies, sent to YOU as one daily digest email (nobody else
+# is emailed). Run on its own with: python run.py radar
+radar:
+  digest_email: true
+
+  # 1. Fresh openings straight from the companies' careers APIs. Free: no Serper credits.
+  careers:
+    enabled: true
+    max_job_age_days: 14        # ignore openings posted earlier than this
+    # A job title must contain one of these words...
+    title_keywords: ["machine learning", "ml", "mlops", "ai", "artificial intelligence", "genai",
+                     "gen ai", "generative ai", "llm", "data scientist", "data science",
+                     "applied scientist", "deep learning", "nlp", "computer vision"]
+    # ...and none of these (too senior, not engineering, or internships).
+    exclude_title_words: ["intern", "internship", "director", "head", "vp", "vice president", "manager",
+                          "principal", "staff", "sales", "marketing", "account", "recruiter"]
+    amazon_queries: ["machine learning", "data scientist", "applied scientist", "generative ai"]
+    # Company: where its careers API lives. A wrong slug only shows a warning; the run carries on.
+    # Find a slug from the careers page address: job-boards.greenhouse.io/<slug>, jobs.lever.co/<slug>.
+    sources:
+      Amazon: {ats: amazon}
+      Databricks: {ats: greenhouse, slug: databricks}
+      Rubrik: {ats: greenhouse, slug: rubrik}
+      Twilio: {ats: greenhouse, slug: twilio}
+      PhonePe: {ats: greenhouse, slug: phonepe}
+      Groww: {ats: greenhouse, slug: groww}
+      CRED: {ats: lever, slug: cred}
+      Meesho: {ats: lever, slug: meesho}
+
+  # 2. LinkedIn posts by people at these companies saying their team is hiring or offering
+  #    referrals. Listed in the digest for you to comment on or DM. About 3 Serper credits a run.
+  referrals:
+    enabled: true
+    company_names: ["Google", "Microsoft", "Amazon", "Apple", "Meta", "NVIDIA", "Adobe", "Salesforce",
+                    "Uber", "Atlassian", "Walmart", "Intuit", "Flipkart", "Zeta", "PhonePe", "Swiggy"]
+    companies_per_query: 6
+    phrases: ["referral", "my team is hiring"]
+    query_titles: ["AI Engineer", "ML Engineer", "Data Scientist", "Machine Learning"]
+
 sending:
   daily_limit: 50              # Gmail allows 500/day; start at 25 for a week, then raise
   min_delay_seconds: 20        # random pause between emails
