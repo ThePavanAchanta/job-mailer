@@ -14,8 +14,10 @@ class SafeDict(dict):
 
 
 def compose(lead, cfg, from_addr):
+    from .extract import target_company
     s, e = cfg["sender"], cfg["email"]
     fields = SafeDict(
+        company=target_company(lead["email"], cfg) or "",
         greeting_name=lead["greeting"],
         role_title=lead["role_title"],
         city=lead["city"] or "",
@@ -70,3 +72,28 @@ class GmailSender:
             self.server.quit()
         except Exception:
             pass
+
+
+def compose_digest(items, to_addr, sender_name="Job mailer"):
+    """One email to yourself listing new radar items: careers-site openings to apply to,
+    and employee posts to DM for a referral."""
+    jobs = [i for i in items if i["kind"] == "job"]
+    refs = [i for i in items if i["kind"] == "referral"]
+    lines = []
+    if jobs:
+        lines += [f"NEW OPENINGS ON CAREERS SITES ({len(jobs)}) - apply early, ideally today", ""]
+        for i in jobs:
+            posted = f" · posted {i['posted_on']}" if i["posted_on"] else ""
+            lines += [f"• {i['company']} — {i['title']} ({i['city']}{posted})", f"  {i['url']}", ""]
+    if refs:
+        lines += [f"REFERRAL CHANCES ({len(refs)}) - people at these companies posting about hiring.",
+                  "Comment or DM: one line on your fit, your resume, and the role you'd like to be referred for.", ""]
+        for i in refs:
+            lines += [f"• {i['company']} ({i['city']}) — {i['title']}", f"  {i['url']}", ""]
+    msg = EmailMessage()
+    msg["Subject"] = f"Job radar: {len(jobs)} new openings, {len(refs)} referral chances"
+    msg["From"] = formataddr((sender_name, to_addr))
+    msg["To"] = to_addr
+    msg["Message-ID"] = make_msgid(domain=to_addr.split("@")[1])
+    msg.set_content("\n".join(lines) + "\n")
+    return msg

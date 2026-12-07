@@ -1,6 +1,6 @@
 # LinkedIn hiring-post mailer
 
-Every morning this tool finds public LinkedIn posts from people hiring **AI / GenAI engineers, ML / MLOps engineers and data scientists in Hyderabad, Bangalore and Pune** that include a contact email. It then sends each poster a short application with your resume attached, from your own Gmail. It is built to stay entirely within free tiers, and a dashboard shows how much of each free allowance is used.
+Every morning this tool finds public LinkedIn posts from people hiring **AI / GenAI engineers, ML / MLOps engineers and data scientists in Bengaluru and Hyderabad** that include a contact email **at one of your target product companies** (Google, Microsoft, Amazon, Zeta, Flipkart, ... 45 in `config.yaml`). It then sends each poster a short application with your resume attached, from your own Gmail. Nobody outside the target list is ever emailed. It is built to stay entirely within free tiers, and a dashboard shows how much of each free allowance is used.
 
 It never logs into LinkedIn. Posts are found through Google search results via the Serper API, so your LinkedIn account can't be flagged.
 
@@ -53,6 +53,15 @@ When the previews look right, run `python run.py send`.
 
 ---
 
+## Opportunity radar: two more ways into the target companies
+
+Big product companies rarely post a recruiter's email on LinkedIn, so every run also does two things that email **only you**, as one digest ("Job radar: N new openings, M referral chances"):
+
+1. **Careers-site radar (free, no Serper credits).** Reads the companies' own careers APIs (Amazon, and Greenhouse / Lever boards such as Databricks, Rubrik, PhonePe, Groww, CRED and Meesho). It picks AI / ML / data-science roles in Bengaluru or Hyderabad posted in the last `max_job_age_days`, leaving out manager, staff, principal, intern and sales titles. Each opening is listed once, the day it first appears, so you can apply in the first day or two.
+2. **Referral radar (about 3 Serper credits a run).** Finds LinkedIn posts mentioning a target company with "referral" or "my team is hiring" plus your roles. People asking *for* referrals, and posts mentioning Optum, are skipped. Comment on or DM the poster with one line on your fit. If such a post includes an address at a target company, it becomes a normal lead and gets your application email.
+
+Settings are under `radar:` in `config.yaml`. To add a company to the careers radar, find its careers page address (`job-boards.greenhouse.io/<slug>` or `jobs.lever.co/<slug>`) and add `Company: {ats: greenhouse, slug: <slug>}`. A wrong slug only shows a warning in the run summary. `python run.py radar` runs the radar on its own. The run summary in the Actions tab lists the latest radar items too.
+
 ## Free-tier guardrails
 
 Every search API call is written to `data/leads.db` **before** it is sent, so nothing goes uncounted even if a run crashes. Before every call, the tool checks:
@@ -67,7 +76,7 @@ Every search API call is written to `data/leads.db` **before** it is sent, so no
 
 The guard also reacts to real errors. If Serper answers "out of credit", "bad key" or "too many requests", searching stops for the rest of the run.
 
-**Expected use at the defaults:** about 27 Serper searches per run (3 role groups × 3 cities × 3 pages) over about 26 runs a month, so the 2,400 usable credits last about 3½ months. GitHub Actions comes to roughly 40 minutes per run, about 1,050 of the 2,000 free minutes a month.
+**Expected use at the defaults:** about 15 Serper searches per run (3 role groups × 5 company groups × 1 page) over about 26 runs a month, roughly 390 a month. GitHub Actions comes to roughly 40 minutes per run, about 1,050 of the 2,000 free minutes a month.
 
 If you used some Serper credits elsewhere first (for example while testing in their playground), set `budgets.serper.used_before_this_tool`.
 
@@ -83,6 +92,7 @@ If you used some Serper credits elsewhere first (for example while testing in th
   - **Warnings:** every time a guard stopped something.
 
 ## How posts are matched
+- **Target companies only** (`filters.target_companies`): an address is emailed only if its domain belongs to a listed company (`@google.com`, `@microsoft.com`, or a subdomain of one). Gmail and other personal addresses are never emailed, even when the post says the role is "for Google", because consultancies often post that way. Posts whose emails are all outside the list show up on the dashboard as "Not a target company". The check runs again right before every send. With `search.hints_from_target_companies: true`, searches look for the companies' email domains, in groups of `companies_per_query`. With `city_in_query: false`, cities are left out of the search to save credits, and a post must name Bengaluru or Hyderabad in its text. To email anyone again, delete the `target_companies` list.
 - **Cities:** each city has `query_names`, which go into the search, and `match_names`, which are every spelling and area name accepted when reading the post. For example, Bangalore also matches Bengaluru, Banglore, Bengalore, BLR, Whitefield, Koramangala and more. Matching ignores case, spaces, `-` and `/`. A post that names only another city, such as Chennai, Gurgaon or Mumbai, is skipped. Set `strict_location: true` to also skip posts that don't name any city.
 - **Roles:** `match_titles` lists every spelling, so "Gen-AI Engineer", "GenAI Engineer" and "AI/ML Engineer" are all recognised. The most specific title found becomes the role named in your email's subject line.
 - **Job seekers** (`#OpenToWork`, "I'm looking for a…") are skipped.

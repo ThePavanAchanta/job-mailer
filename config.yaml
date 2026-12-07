@@ -35,26 +35,30 @@ search:
       match_names: ["Hyderabad", "Hyd", "Hydrabad", "Hyderbad", "Secunderabad", "Cyberabad",
                     "HITEC City", "Hitech City", "Hi-Tech City", "Gachibowli", "Madhapur",
                     "Kondapur", "Kokapet", "Nanakramguda"]
-    Bangalore:
-      query_names: ["Bangalore", "Bengaluru", "Banglore"]
+    Bengaluru:
+      query_names: ["Bengaluru", "Bangalore"]
       match_names: ["Bangalore", "Bengaluru", "Banglore", "Bengalore", "Bangaluru", "Blr",
                     "Whitefield", "Electronic City", "Koramangala", "HSR Layout", "Indiranagar",
                     "Marathahalli", "Bellandur", "Manyata Tech Park"]
-    Pune:
-      query_names: ["Pune"]
-      match_names: ["Pune", "Poona", "Hinjewadi", "Hinjawadi", "Kharadi", "Magarpatta", "Baner",
-                    "Viman Nagar", "Hadapsar", "Wakad", "Kalyani Nagar", "Yerwada"]
 
   # true  = skip posts whose text names none of your cities (fewer, safer matches)
   # false = trust the search engine's city match when the text we could read doesn't name one
   strict_location: false
 
-  # Phrases that make it likely the post contains an email address (keep to ~4).
+  # true = search for posts containing the target companies' email domains
+  # ("@google.com" OR "@microsoft.com" ...) instead of the email_hints below.
+  hints_from_target_companies: true
+  companies_per_query: 9  # domains per query; more = fewer searches, but Google stops reading at ~32 words
+  # false = leave cities out of the search (half the searches, room for more companies);
+  # every post must then name Bengaluru or Hyderabad in its text.
+  city_in_query: false
+
+  # Only used when hints_from_target_companies is false.
   email_hints: ['"resume to"', '"CV to"', '"@gmail.com"', '"share your resume"']
 
   recency: "week"         # day | week | month
-  pages_per_query: 3      # 10 results per page; every page is one Serper credit.
-                          # 3 pages ≈ 27 credits/run (free credits last ~3 months); 2 pages ≈ 18/run (~5 months)
+  pages_per_query: 1      # 10 results per page; every page is one Serper credit.
+                          # 3 roles x 5 company groups x 1 page = 15 credits/run
   country: "in"
   fetch_post_pages: true  # open each public post page for the full text (falls back to the snippet)
 
@@ -87,6 +91,104 @@ filters:
   # Optional: skip posts that mention these (e.g. "intern", "unpaid"). Empty = keep all.
   skip_if_mentions: []
 
+  # ONLY these companies are ever emailed. An address is accepted only if its domain is one
+  # of the company's domains (or a subdomain of one, like "in.ibm.com"). Gmail and other
+  # personal addresses are never emailed, even if the post says it's for one of these companies,
+  # because recruiters and consultancies often post "for Google" from their own address.
+  # To add a company: CompanyName: ["company.com"]. Delete the whole list to email anyone again.
+  target_companies:
+    # Global big tech
+    Google: ["google.com"]
+    Microsoft: ["microsoft.com"]
+    Amazon: ["amazon.com", "amazon.in", "a2z.com"]
+    Apple: ["apple.com"]
+    Meta: ["meta.com", "fb.com"]
+    NVIDIA: ["nvidia.com"]
+    Netflix: ["netflix.com"]
+    Adobe: ["adobe.com"]
+    Salesforce: ["salesforce.com"]
+    Oracle: ["oracle.com"]
+    Intel: ["intel.com"]
+    Qualcomm: ["qualcomm.com"]
+    Uber: ["uber.com"]
+    Atlassian: ["atlassian.com"]
+    Walmart Global Tech: ["walmart.com"]
+    Intuit: ["intuit.com"]
+    ServiceNow: ["servicenow.com"]
+    SAP: ["sap.com"]
+    Cisco: ["cisco.com"]
+    PayPal: ["paypal.com"]
+    # Global product / data companies with big India engineering teams
+    Databricks: ["databricks.com"]
+    Snowflake: ["snowflake.com"]
+    Nutanix: ["nutanix.com"]
+    Rubrik: ["rubrik.com"]
+    Broadcom VMware: ["broadcom.com", "vmware.com"]
+    Twilio: ["twilio.com"]
+    Samsung R&D: ["samsung.com"]
+    ThoughtSpot: ["thoughtspot.com"]
+    Sprinklr: ["sprinklr.com"]
+    Postman: ["postman.com"]
+    # Indian product companies
+    Zeta: ["zeta.tech"]
+    Flipkart: ["flipkart.com"]
+    Myntra: ["myntra.com"]
+    PhonePe: ["phonepe.com"]
+    Razorpay: ["razorpay.com"]
+    CRED: ["cred.club"]
+    Swiggy: ["swiggy.in"]
+    Zomato: ["zomato.com", "eternal.com"]
+    Meesho: ["meesho.com"]
+    Groww: ["groww.in"]
+    Juspay: ["juspay.in"]
+    Freshworks: ["freshworks.com"]
+    Zoho: ["zohocorp.com"]
+    InMobi: ["inmobi.com"]
+    Ola Krutrim: ["olakrutrim.com", "olacabs.com"]
+
+  # Never emailed, and posts that mention them are skipped (your current employer).
+  exclude_companies: ["Optum", "UnitedHealth", "UHG"]
+
+# -------------------- Opportunity radar --------------------
+# Two more ways into the target companies, sent to YOU as one daily digest email (nobody else
+# is emailed). Run on its own with: python run.py radar
+radar:
+  digest_email: true
+
+  # 1. Fresh openings straight from the companies' careers APIs. Free: no Serper credits.
+  careers:
+    enabled: true
+    max_job_age_days: 14        # ignore openings posted earlier than this
+    # A job title must contain one of these words...
+    title_keywords: ["machine learning", "ml", "mlops", "ai", "artificial intelligence", "genai",
+                     "gen ai", "generative ai", "llm", "data scientist", "data science",
+                     "applied scientist", "deep learning", "nlp", "computer vision"]
+    # ...and none of these (too senior, not engineering, or internships).
+    exclude_title_words: ["intern", "internship", "director", "head", "vp", "vice president", "manager",
+                          "principal", "staff", "sales", "marketing", "account", "recruiter"]
+    amazon_queries: ["machine learning", "data scientist", "applied scientist", "generative ai"]
+    # Company: where its careers API lives. A wrong slug only shows a warning; the run carries on.
+    # Find a slug from the careers page address: job-boards.greenhouse.io/<slug>, jobs.lever.co/<slug>.
+    sources:
+      Amazon: {ats: amazon}
+      Databricks: {ats: greenhouse, slug: databricks}
+      Rubrik: {ats: greenhouse, slug: rubrik}
+      Twilio: {ats: greenhouse, slug: twilio}
+      PhonePe: {ats: greenhouse, slug: phonepe}
+      Groww: {ats: greenhouse, slug: groww}
+      CRED: {ats: lever, slug: cred}
+      Meesho: {ats: lever, slug: meesho}
+
+  # 2. LinkedIn posts by people at these companies saying their team is hiring or offering
+  #    referrals. Listed in the digest for you to comment on or DM. About 3 Serper credits a run.
+  referrals:
+    enabled: true
+    company_names: ["Google", "Microsoft", "Amazon", "Apple", "Meta", "NVIDIA", "Adobe", "Salesforce",
+                    "Uber", "Atlassian", "Walmart", "Intuit", "Flipkart", "Zeta", "PhonePe", "Swiggy"]
+    companies_per_query: 6
+    phrases: ["referral", "my team is hiring"]
+    query_titles: ["AI Engineer", "ML Engineer", "Data Scientist", "Machine Learning"]
+
 sending:
   daily_limit: 50              # Gmail allows 500/day; start at 25 for a week, then raise
   min_delay_seconds: 20        # random pause between emails
@@ -103,11 +205,11 @@ sender:
 
 
 email:
-  subject: "Application for {role_title} role ({city}) – {sender_name}"
+  subject: "Application for {role_title} role at {company} ({city}) – {sender_name}"
   body: |
     Hi {greeting_name},
 
-    I saw your recent LinkedIn post about the {role_title} opening in {city} and would like to be considered for it or any other opportunities (if any) that fit my profile.
+    I saw your recent LinkedIn post about the {role_title} opening at {company} in {city} and would like to be considered for it or any other opportunities (if any) that fit my profile.
 
     {role_pitch}
 

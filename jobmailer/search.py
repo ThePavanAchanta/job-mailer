@@ -20,17 +20,42 @@ class ProviderExhausted(Exception):
     """Serper itself says the account is out of credit, the key is wrong, or it is rate-limiting."""
 
 
-def build_queries(cfg):
-    """Return [(role_key, city, query), ...] — one per role group per city."""
+def hint_groups(cfg):
+    """The email-hint part of each query.
+
+    With search.hints_from_target_companies on, the hints are the target companies' email
+    domains ("@google.com" OR "@microsoft.com" ...), split into groups of
+    search.companies_per_query so each query stays under Google's word limit. Only each
+    company's first domain is searched; every listed domain is still accepted when filtering.
+    Otherwise the plain email_hints are used, as before."""
     s = cfg["search"]
-    hints = " OR ".join(s["email_hints"])
+    companies = (cfg.get("filters", {}).get("target_companies") or {})
+    if s.get("hints_from_target_companies") and companies:
+        domains = [ds[0].strip().lower().lstrip("@") for ds in companies.values() if ds]
+        n = max(1, int(s.get("companies_per_query", 6)))
+        return [" OR ".join(f'"@{d}"' for d in domains[i:i + n]) for i in range(0, len(domains), n)]
+    return [" OR ".join(s["email_hints"])]
+
+
+def build_queries(cfg):
+    """Return [(role_key, city, query), ...] — one per role group per city per hint group.
+
+    With search.city_in_query: false, cities are left out of the query (city is None) and
+    every post must name one of your cities in its text instead. That halves the searches
+    and leaves room for more company domains per query."""
+    s = cfg["search"]
+    if s.get("city_in_query", True):
+        cities = [(city, "(" + " OR ".join(f'"{n}"' for n in loc["query_names"]) + ")")
+                  for city, loc in s["locations"].items()]
+    else:
+        cities = [(None, "")]
     queries = []
     for role_key, role in s["roles"].items():
         titles = " OR ".join(f'"{t}"' for t in role["query_titles"])
-        for city, loc in s["locations"].items():
-            names = " OR ".join(f'"{n}"' for n in loc["query_names"])
-            q = f"site:linkedin.com/posts hiring ({titles}) ({hints}) ({names})"
-            queries.append((role_key, city, q))
+        for city, names in cities:
+            for hints in hint_groups(cfg):
+                q = f"site:linkedin.com/posts hiring ({titles}) ({hints}) {names}".strip()
+                queries.append((role_key, city, q))
     return queries
 
 
@@ -114,7 +139,7 @@ def find_posts(cfg, guard, already_seen, log=print):
 
     for role_key, city, query in build_queries(cfg):
         if query_word_count(query) > GOOGLE_WORD_LIMIT:
-            guard.warn(f"Query for {role_key}/{city} has {query_word_count(query)} words; "
+            guard.warn(f"Query for {role_key}/{city or 'any city'} has {query_word_count(query)} words; "
                        f"Google ignores words past {GOOGLE_WORD_LIMIT}. Trim query_titles or email_hints.")
         for page in range(1, s.get("pages_per_query", 1) + 1):
             ok, reason = guard.search_allowed()
@@ -134,7 +159,7 @@ def find_posts(cfg, guard, already_seen, log=print):
                 guard.store.finish_api_call(call_id, 0, 0)
                 log(f"  Serper error ({e}); skipping the rest of this query")
                 break
-            log(f"  {role_key}/{city} p{page}: {len(results)} results")
+            log(f"  {role_key}/{city or 'any city'} p{page}: {len(results)} results")
             if not results:
                 break
 

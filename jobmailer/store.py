@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS posts (
     provider TEXT, role_key TEXT, query_city TEXT, city TEXT,
     title TEXT, excerpt TEXT, full_text INTEGER DEFAULT 0,
     emails_found INTEGER DEFAULT 0,
-    outcome TEXT            -- leads | no_email | comment_emails_only | too_many_emails | page_blocked | excluded_company | job_seeker
+    outcome TEXT            -- leads | no_email | comment_emails_only | too_many_emails | page_blocked | excluded_company
+                            -- | not_target_company | job_seeker
                             -- | not_hiring | wrong_city | skipped_words
 );
 CREATE TABLE IF NOT EXISTS leads (
@@ -35,6 +36,13 @@ CREATE TABLE IF NOT EXISTS runs (
     search_calls INTEGER DEFAULT 0, posts_checked INTEGER DEFAULT 0,
     new_leads INTEGER DEFAULT 0, sent INTEGER DEFAULT 0, failed INTEGER DEFAULT 0,
     billed_minutes REAL DEFAULT 0, outcome TEXT
+);
+CREATE TABLE IF NOT EXISTS radar_items (
+    key TEXT PRIMARY KEY,   -- careers job id, or the LinkedIn post URL
+    kind TEXT NOT NULL,     -- job (careers site) | referral (employee post to DM)
+    company TEXT, title TEXT, city TEXT, url TEXT,
+    posted_on TEXT, found_at TEXT NOT NULL,
+    notified_at TEXT        -- when it went out in your digest email
 );
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -164,6 +172,25 @@ class Store:
         return self.db.execute(
             "SELECT COALESCE(SUM(billed_minutes),0) FROM runs WHERE where_run='github' AND started_at>=?",
             (since.isoformat(),)).fetchone()[0]
+
+    # ---- opportunity radar ----
+    def add_radar_item(self, kind, company, title, city, url, key, posted_on):
+        cur = self.db.execute(
+            "INSERT OR IGNORE INTO radar_items (key, kind, company, title, city, url, posted_on, found_at)"
+            " VALUES (?,?,?,?,?,?,?,?)", (key, kind, company, title, city, url, posted_on, now().isoformat()))
+        self.db.commit()
+        return cur.rowcount == 1
+
+    def radar_seen(self, key):
+        return self.db.execute("SELECT 1 FROM radar_items WHERE key=?", (key,)).fetchone() is not None
+
+    def radar_unnotified(self):
+        return self.q("SELECT * FROM radar_items WHERE notified_at IS NULL ORDER BY kind, company, found_at")
+
+    def radar_mark_notified(self, keys):
+        ts = now().isoformat()
+        self.db.executemany("UPDATE radar_items SET notified_at=? WHERE key=?", [(ts, k) for k in keys])
+        self.db.commit()
 
     # ---- events ----
     def add_event(self, level, message):

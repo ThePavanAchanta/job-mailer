@@ -294,6 +294,7 @@ const OUT = {leads:"Had an email (lead saved)", no_email:"No email in the post",
   comment_emails_only:"Email only in comments, skipped", too_many_emails:"Too many emails (comment thread), skipped",
   page_blocked:"Post page blocked (post-only mode)",
   excluded_company:"Excluded company, skipped",
+  not_target_company:"Not a target company, skipped",
   job_seeker:"Job seeker, skipped",
   not_hiring:"Not a hiring post", wrong_city:"Other city", skipped_words:"Skipped by your words"};
 const omax = Math.max(1, ...D.outcomes.map(o => o.n));
